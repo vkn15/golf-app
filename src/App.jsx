@@ -21,11 +21,9 @@ export default function App() {
       password,
     })
 
-    if (error) {
-      alert(error.message)
-    } else {
+    if (error) alert(error.message)
+    else {
       setUser(data.user)
-      fetchScores(data.user.id)
       fetchHistory(data.user.id)
     }
   }
@@ -36,48 +34,30 @@ export default function App() {
       password,
     })
 
-    if (error) {
-      alert(error.message)
-    } else {
-      alert("Signup successful 🎉")
-    }
+    if (error) alert(error.message)
+    else alert("Signup successful 🎉")
   }
 
-  // ================= SCORES =================
-  const fetchScores = async (userId) => {
-    const { data } = await supabase
-      .from("scores")
-      .select("*")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(5)
-
-    if (data) {
-      setScores(data.map((item) => item.value))
-    }
-  }
-
-  const addScore = async () => {
+  // ================= ADD SCORE =================
+  const addScore = () => {
     if (score < 1 || score > 45) {
       alert("Score must be 1–45")
       return
     }
 
-    await supabase.from("scores").insert([
-      {
-        user_id: user.id,
-        value: Number(score),
-      },
-    ])
+    if (scores.length >= 5) {
+      alert("Max 5 numbers allowed")
+      return
+    }
 
-    fetchScores(user.id)
+    setScores([...scores, Number(score)])
     setScore("")
   }
 
   // ================= DRAW =================
   const runDraw = async () => {
-    if (scores.length === 0) {
-      alert("Add scores first")
+    if (scores.length !== 5) {
+      alert("Enter exactly 5 numbers")
       return
     }
 
@@ -94,22 +74,25 @@ export default function App() {
 
     setResult(`${res} | Matches: ${match}`)
 
-    // SAVE DRAW
-    await supabase.from("draws").insert([
+    // ✅ SAVE FULL GAME
+    await supabase.from("scores").insert([
       {
         user_id: user.id,
+        user_numbers: scores,
         draw_numbers: draw,
+        matches: match,
         result: res,
       },
     ])
 
     fetchHistory(user.id)
+    setScores([])
   }
 
   // ================= HISTORY =================
   const fetchHistory = async (userId) => {
     const { data } = await supabase
-      .from("draws")
+      .from("scores")
       .select("*")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
@@ -123,7 +106,6 @@ export default function App() {
       const { data } = await supabase.auth.getSession()
       if (data.session) {
         setUser(data.session.user)
-        fetchScores(data.session.user.id)
         fetchHistory(data.session.user.id)
       }
     }
@@ -139,27 +121,24 @@ export default function App() {
 
           <h1 className="text-2xl font-bold mb-4 text-center">🏌️ Golf Dashboard</h1>
 
-          {/* SCORE INPUT */}
+          {/* INPUT */}
           <div className="flex gap-2">
             <input
               type="number"
               value={score}
               onChange={(e) => setScore(e.target.value)}
-              placeholder="Enter score (1–45)"
+              placeholder="Enter number (1–45)"
               className="p-2 text-black rounded w-full"
             />
 
-            <button
-              onClick={addScore}
-              className="bg-green-500 px-4 py-2 rounded"
-            >
+            <button onClick={addScore} className="bg-green-500 px-4 py-2 rounded">
               Add
             </button>
           </div>
 
-          {/* SCORES */}
+          {/* SELECTED NUMBERS */}
           <div className="mt-4">
-            <h2>Your Scores:</h2>
+            <h2>Your Numbers:</h2>
             <div className="flex gap-2 mt-2">
               {scores.map((s, i) => (
                 <span key={i} className="bg-gray-700 px-3 py-1 rounded">
@@ -177,7 +156,7 @@ export default function App() {
             Run Draw 🎯
           </button>
 
-          {/* DRAW RESULT */}
+          {/* RESULT */}
           {drawNumbers.length > 0 && (
             <div className="mt-4">
               <h2>Draw Numbers:</h2>
@@ -204,7 +183,10 @@ export default function App() {
             <h2 className="font-bold">History:</h2>
             {history.slice(0, 5).map((h, i) => (
               <div key={i} className="text-sm mt-2 bg-white/10 p-2 rounded">
-                {h.draw_numbers.join(", ")} → {h.result}
+                <div>Numbers: {h.user_numbers.join(", ")}</div>
+                <div>Draw: {h.draw_numbers.join(", ")}</div>
+                <div>Matches: {h.matches}</div>
+                <div>Result: {h.result}</div>
               </div>
             ))}
           </div>
@@ -225,12 +207,10 @@ export default function App() {
     )
   }
 
-  // ================= LOGIN UI =================
+  // ================= LOGIN =================
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-black to-gray-900 text-white">
-      
       <div className="bg-white/10 backdrop-blur-lg p-8 rounded-2xl w-[350px]">
-        
         <h1 className="text-2xl font-bold mb-6 text-center">
           Golf Platform ⛳
         </h1>
@@ -249,22 +229,14 @@ export default function App() {
           onChange={(e) => setPassword(e.target.value)}
         />
 
-        <button
-          onClick={handleLogin}
-          className="w-full bg-green-500 p-3 rounded-lg"
-        >
+        <button onClick={handleLogin} className="w-full bg-green-500 p-3 rounded-lg">
           Login
         </button>
 
-        <button
-          onClick={handleSignup}
-          className="w-full mt-3 bg-blue-500 p-3 rounded-lg"
-        >
+        <button onClick={handleSignup} className="w-full mt-3 bg-blue-500 p-3 rounded-lg">
           Signup
         </button>
-
       </div>
-
     </div>
   )
 }
