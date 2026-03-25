@@ -13,6 +13,7 @@ export default function App() {
   const [result, setResult] = useState("")
 
   const [history, setHistory] = useState([])
+  const [leaderboard, setLeaderboard] = useState([])
 
   // ================= AUTH =================
   const handleLogin = async () => {
@@ -25,6 +26,7 @@ export default function App() {
     else {
       setUser(data.user)
       fetchHistory(data.user.id)
+      fetchLeaderboard()
     }
   }
 
@@ -36,6 +38,11 @@ export default function App() {
 
     if (error) alert(error.message)
     else alert("Signup successful 🎉")
+  }
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut()
+    setUser(null)
   }
 
   // ================= ADD SCORE =================
@@ -74,7 +81,7 @@ export default function App() {
 
     setResult(`${res} | Matches: ${match}`)
 
-    // ✅ SAVE FULL GAME
+    // SAVE TO DATABASE
     await supabase.from("scores").insert([
       {
         user_id: user.id,
@@ -86,6 +93,7 @@ export default function App() {
     ])
 
     fetchHistory(user.id)
+    fetchLeaderboard()
     setScores([])
   }
 
@@ -100,6 +108,17 @@ export default function App() {
     setHistory(data || [])
   }
 
+  // ================= LEADERBOARD =================
+  const fetchLeaderboard = async () => {
+    const { data } = await supabase
+      .from("scores")
+      .select("*")
+      .order("matches", { ascending: false })
+      .limit(5)
+
+    setLeaderboard(data || [])
+  }
+
   // ================= SESSION =================
   useEffect(() => {
     const getSession = async () => {
@@ -107,6 +126,7 @@ export default function App() {
       if (data.session) {
         setUser(data.session.user)
         fetchHistory(data.session.user.id)
+        fetchLeaderboard()
       }
     }
     getSession()
@@ -116,7 +136,6 @@ export default function App() {
   if (user) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-black to-gray-900 text-white flex justify-center p-6">
-
         <div className="max-w-xl w-full bg-white/10 backdrop-blur-lg p-6 rounded-2xl shadow-lg">
 
           <h1 className="text-2xl font-bold mb-4 text-center">🏌️ Golf Dashboard</h1>
@@ -130,13 +149,12 @@ export default function App() {
               placeholder="Enter number (1–45)"
               className="p-2 text-black rounded w-full"
             />
-
             <button onClick={addScore} className="bg-green-500 px-4 py-2 rounded">
               Add
             </button>
           </div>
 
-          {/* SELECTED NUMBERS */}
+          {/* NUMBERS */}
           <div className="mt-4">
             <h2>Your Numbers:</h2>
             <div className="flex gap-2 mt-2">
@@ -191,12 +209,22 @@ export default function App() {
             ))}
           </div>
 
+          {/* LEADERBOARD */}
+          <div className="mt-6">
+            <h2 className="font-bold text-lg">🏆 Leaderboard</h2>
+
+            {leaderboard.map((item, i) => (
+              <div key={i} className="mt-2 bg-yellow-900/40 p-2 rounded">
+                <div>Rank #{i + 1}</div>
+                <div>Matches: {item.matches}</div>
+                <div>Result: {item.result}</div>
+              </div>
+            ))}
+          </div>
+
           {/* LOGOUT */}
           <button
-            onClick={() => {
-              supabase.auth.signOut()
-              setUser(null)
-            }}
+            onClick={handleLogout}
             className="mt-6 w-full bg-red-500 py-2 rounded"
           >
             Logout
